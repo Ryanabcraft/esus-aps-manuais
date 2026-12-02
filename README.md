@@ -11,7 +11,7 @@ Todos os manuais oficiais do e-SUS APS em PDF, organizados por assunto e prontos
 2. Monta `manuais-e-SUS-APS.zip`, o `index.json` e a capa, e publica tudo na release `latest`.
 3. Um commit em `site/version.json` avisa a Vercel, que baixa a release e publica o site novo.
 
-Roda toda segunda-feira às 3h (Brasília) e também pelo botão **Atualizar** no site.
+Roda todo dia às 3h (Brasília) e também pelo botão **Atualizar** no site.
 Como o pacote é regerado a partir da fonte oficial, o site sempre reflete a versão mais recente dos manuais.
 
 ## Estrutura

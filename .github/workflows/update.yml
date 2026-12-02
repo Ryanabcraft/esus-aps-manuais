@@ -2,7 +2,7 @@ name: Atualizar manuais
 
 on:
   schedule:
-    - cron: '0 6 * * 1'      # toda segunda, 6h UTC (3h de Brasília)
+    - cron: '0 6 * * *'      # todo dia, 6h UTC (3h de Brasília)
   workflow_dispatch:          # botão "Atualizar agora" no site / aba Actions
 
 permissions:
