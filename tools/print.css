@@ -1,0 +1,62 @@
+/* CSS de impressão: remove a "moldura" do site e deixa só o conteúdo do manual */
+@media print {
+  :root { --ifm-navbar-height: 0px; }
+
+  /* esconde navegação, menus, sumário, paginação e rodapé */
+  .navbar, .navbar__inner, .navbar__items, .navbar__toggle,
+  .theme-doc-sidebar-container, .theme-doc-toc-desktop, .theme-doc-toc-mobile,
+  .table-of-contents, .pagination-nav, .footer, .theme-doc-footer,
+  .theme-doc-breadcrumbs, .theme-edit-this-page, .theme-doc-version-banner,
+  .skipToContent, [class*="announcementBar"], [class*="backToTopButton"],
+  .theme-doc-toc-desktop + *, .col.col--3 { display: none !important; }
+
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+
+  .main-wrapper, main, .container, .row, .col, .docPage, article {
+    max-width: none !important; width: auto !important; margin: 0 !important;
+    padding: 0 !important; float: none !important; flex: 1 1 auto !important;
+    display: block !important;
+  }
+  .container { padding: 0 !important; }
+  .row { margin: 0 !important; }
+  .col { max-width: 100% !important; }
+
+  /* tipografia de leitura */
+  .theme-doc-markdown, .markdown {
+    font-size: 10.5pt !important; line-height: 1.5 !important;
+    color: #111 !important; max-width: none !important;
+  }
+  .theme-doc-markdown > h1 { font-size: 19pt !important; line-height: 1.2 !important; margin: 0 0 10pt !important; }
+  .theme-doc-markdown h2 { font-size: 14.5pt !important; margin: 16pt 0 6pt !important; }
+  .theme-doc-markdown h3 { font-size: 12pt !important; margin: 13pt 0 5pt !important; }
+  .theme-doc-markdown h4, .theme-doc-markdown h5 { font-size: 10.8pt !important; margin: 11pt 0 4pt !important; }
+  .theme-doc-markdown h1, .theme-doc-markdown h2,
+  .theme-doc-markdown h3, .theme-doc-markdown h4 { break-after: avoid; page-break-after: avoid; color: #10203a !important; }
+  .theme-doc-markdown p { margin: 0 0 7pt !important; orphans: 3; widows: 3; }
+  .theme-doc-markdown ul, .theme-doc-markdown ol { margin: 0 0 8pt !important; padding-left: 16pt !important; }
+  .theme-doc-markdown li { margin: 0 0 2pt !important; }
+  .theme-doc-markdown a { color: #1351b4 !important; text-decoration: none !important; }
+  .theme-doc-markdown a[href^="http"]::after { content: ""; }
+
+  /* imagens e tabelas nunca cortadas no meio */
+  .theme-doc-markdown img { max-width: 100% !important; max-height: 15cm !important; height: auto !important;
+    display: block; margin: 4pt auto; break-inside: avoid; page-break-inside: avoid; }
+  .theme-doc-markdown figure, .theme-doc-markdown table, .theme-doc-markdown pre,
+  .theme-doc-markdown blockquote, .theme-doc-markdown .admonition, .theme-doc-markdown [class*="admonition"] {
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  .theme-doc-markdown table { width: 100% !important; font-size: 9pt !important; border-collapse: collapse; }
+  .theme-doc-markdown th, .theme-doc-markdown td { padding: 4pt 5pt !important; border: 1px solid #c9d4e3 !important; vertical-align: top; }
+  .theme-doc-markdown thead th { background: #eef3fa !important; }
+  .theme-doc-markdown pre { font-size: 8.5pt !important; background: #f6f8fb !important; padding: 6pt !important; border-radius: 4pt; }
+  .theme-doc-markdown code { font-size: 9pt !important; }
+
+  /* avisos do Docusaurus (nota/atenção/cuidado) */
+  .theme-doc-markdown [class*="admonition"] { border-radius: 6pt; padding: 7pt 9pt; margin: 8pt 0; }
+
+  /* links de "editar esta página" e similares */
+  .theme-doc-markdown .hash-link, .hash-link { display: none !important; }
+
+  /* quebras de linha repetidas viram espaço simples */
+  br + br { display: none; }
+}
