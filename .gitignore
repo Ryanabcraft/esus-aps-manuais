@@ -1,0 +1,6 @@
+node_modules/
+build/
+.build/
+.vercel
+site/**/*.pdf
+site/manifest.json

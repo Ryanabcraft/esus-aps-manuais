@@ -1,0 +1,54 @@
+name: Atualizar manuais
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'      # toda segunda, 6h UTC (3h de Brasília)
+  workflow_dispatch:          # botão "Atualizar agora" no site / aba Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atualizar-manuais
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências (Chrome + ferramentas)
+        run: npm ci --prefix tools
+
+      - name: Baixar e montar os PDFs do site oficial
+        run: node tools/gen.mjs build/out
+        env:
+          TZ: America/Sao_Paulo
+
+      - name: Empacotar (.zip + índice)
+        run: node tools/pack.mjs build/out build/dist
+
+      - name: Publicar na release "latest"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release view latest >/dev/null 2>&1 || gh release create latest \
+            --title "Manuais e-SUS APS (mais recente)" \
+            --notes "Pacote gerado automaticamente a partir do site oficial do Ministério da Saúde." \
+            --latest
+          gh release upload latest build/dist/manuais-e-SUS-APS.zip build/dist/index.json --clobber
+          echo "publicado: $(date -u +%FT%TZ)"
+
+      - name: Resumo
+        run: |
+          node -e "const m=require('./build/dist/index.json');console.log('manuais:',m.totals.manuals,'documentos:',m.totals.docs,'paginas:',m.totals.pages,'MB:',m.totals.sizeMB)"
+          echo "### Manuais atualizados ✅" >> $GITHUB_STEP_SUMMARY
+          node -e "const m=require('./build/dist/index.json');console.log('|',m.totals.manuals,'manuais |',m.totals.docs,'documentos |',m.totals.pages,'páginas |',m.totals.sizeMB,'MB |')" >> $GITHUB_STEP_SUMMARY

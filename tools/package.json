@@ -1,0 +1,11 @@
+{
+  "name": "esus-aps-manuais-tools",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "puppeteer": "^24.10.0",
+    "mupdf": "^1.24.0",
+    "fflate": "^0.8.2"
+  }
+}
