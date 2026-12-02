@@ -27,6 +27,9 @@ jobs:
       - name: Instalar dependências (Chrome + ferramentas)
         run: npm ci --prefix tools
 
+      - name: Garantir o Chrome do print
+        run: npm exec --prefix tools -- puppeteer browsers install chrome
+
       - name: Baixar e montar os PDFs do site oficial
         run: node tools/gen.mjs build/out
         env:
