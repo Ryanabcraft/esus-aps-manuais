@@ -3,344 +3,437 @@
 
   var state = { manifest: null, busy: false };
 
-  var grid = document.getElementById('grid');
-  var emptyMsg = document.getElementById('empty');
-  var searchInput = document.getElementById('search');
-  var overlay = document.getElementById('overlay');
-  var ovFile = document.getElementById('ovFile');
-  var ovBar = document.getElementById('ovBar');
-  var ovCount = document.getElementById('ovCount');
-  var ovTitle = document.getElementById('ovTitle');
-  var toast = document.getElementById('toast');
+  var els = {
+    manuals: document.getElementById('manuals'),
+    empty: document.getElementById('empty'),
+    search: document.getElementById('search'),
+    indexSub: document.getElementById('indexSub'),
+    overlay: document.getElementById('overlay'),
+    ovTitle: document.getElementById('ovTitle'),
+    ovFile: document.getElementById('ovFile'),
+    ovBar: document.getElementById('ovBar'),
+    ovCount: document.getElementById('ovCount'),
+    toast: document.getElementById('toast'),
+    dlAll: document.getElementById('downloadAll'),
+    dlAllLabel: document.getElementById('downloadAllLabel'),
+    ctaNote: document.getElementById('ctaNote'),
+    headDownload: document.getElementById('headDownload'),
+    generatedAt: document.getElementById('generatedAt'),
+    refresh: document.getElementById('refresh')
+  };
 
-  function fmtInt(n) { return new Intl.NumberFormat('pt-BR').format(n); }
-  function fmtMB(n) { return n.toFixed(1).replace('.', ',') + ' MB'; }
-  function fmtDate(iso) {
-    var d = new Date(iso);
-    return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  var fmtInt = new Intl.NumberFormat('pt-BR');
+  function nf(n) { return fmtInt.format(n); }
+  function mb(n) { return String(n).replace('.', ',') + ' MB'; }
+  function dateLong(iso) {
+    return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
   }
-  function slug(s) {
-    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/(^-|-$)/g, '').toLowerCase();
+  function relative(iso) {
+    var s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 90) return 'agora';
+    if (s < 3600) return 'há ' + Math.round(s / 60) + ' min';
+    if (s < 7200) return 'há 1 hora';
+    if (s < 86400) return 'há ' + Math.round(s / 3600) + ' horas';
+    if (s < 172800) return 'ontem';
+    return 'há ' + Math.round(s / 86400) + ' dias';
   }
 
-  var toastTimer = null;
-  function showToast(msg) {
-    toast.textContent = msg;
-    toast.hidden = false;
+  /* ---------- tema ---------- */
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('esus-theme', t); } catch (e) {}
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#0b0c0e' : '#f5f3ee');
+  }
+  var toggle = document.getElementById('themeToggle');
+  if (toggle) {
+    toggle.addEventListener('click', function () {
+      setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+  }
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+      var saved = null;
+      try { saved = localStorage.getItem('esus-theme'); } catch (err) {}
+      if (!saved) setTheme(e.matches ? 'dark' : 'light');
+    });
+  }
+
+  /* ---------- util ---------- */
+  var toastTimer;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.hidden = true; }, 4200);
+    toastTimer = setTimeout(function () { els.toast.hidden = true; }, 4200);
   }
 
-  function showOverlay(title) {
-    ovTitle.textContent = title;
-    ovFile.textContent = 'Preparando…';
-    ovCount.textContent = '';
-    ovBar.style.width = '0%';
-    overlay.hidden = false;
-  }
-  function updateOverlay(file, done, total) {
-    ovFile.textContent = file || '';
-    var pct = total ? Math.round((done / total) * 100) : 0;
-    ovBar.style.width = pct + '%';
-    ovCount.textContent = done + ' de ' + total + ' documentos (' + pct + '%)';
-  }
-  function hideOverlay() { overlay.hidden = true; }
-
-  function icon(path) {
-    var ns = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '14');
-    svg.setAttribute('height', '14');
-    svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(ns, 'path');
-    p.setAttribute('fill', 'currentColor');
-    p.setAttribute('d', path);
-    svg.appendChild(p);
-    return svg;
+  function svg(d) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('width', '14');
+    s.setAttribute('height', '14');
+    s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', '1.7');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('stroke-linejoin', 'round');
+    s.appendChild(p);
+    return s;
   }
 
-  function buildCard(manual) {
-    var card = document.createElement('article');
-    card.className = 'card';
-    card.style.setProperty('--c', manual.color);
-    card.dataset.manual = manual.id;
+  /* ---------- render ---------- */
+  function docRow(doc) {
+    var li = document.createElement('li');
+    var a = document.createElement('a');
+    a.href = doc.path;
+    a.target = '_blank';
+    a.rel = 'noopener';
 
-    var head = document.createElement('div');
-    head.className = 'card-head';
-    var dot = document.createElement('span');
-    dot.className = 'dot';
-    var h3 = document.createElement('h3');
-    h3.textContent = manual.name;
-    head.appendChild(dot);
-    head.appendChild(h3);
+    var num = document.createElement('span');
+    num.className = 'doc__num';
+    num.textContent = doc.num || '';
 
-    var desc = document.createElement('p');
-    desc.textContent = manual.desc || '';
+    var title = document.createElement('span');
+    title.className = 'doc__title';
+    title.textContent = doc.title;
+
+    var pages = document.createElement('span');
+    pages.className = 'doc__pages';
+    pages.textContent = doc.pages ? nf(doc.pages) + ' p.' : '';
+
+    var dl = document.createElement('a');
+    dl.className = 'doc__dl';
+    dl.href = doc.path;
+    dl.setAttribute('download', '');
+    dl.setAttribute('aria-label', 'Baixar ' + doc.title);
+    dl.appendChild(svg('M12 4v10m0 0 4-4m-4 4-4-4M5 19h14'));
+
+    a.appendChild(num);
+    a.appendChild(title);
+    a.appendChild(pages);
+    li.appendChild(a);
+    li.appendChild(dl);
+    return li;
+  }
+
+  function manualRow(manual, index) {
+    var li = document.createElement('li');
+    li.className = 'manual';
+    li.dataset.id = manual.id;
 
     var pages = manual.docs.reduce(function (s, d) { return s + d.pages; }, 0);
     var size = manual.docs.reduce(function (s, d) { return s + d.sizeMB; }, 0);
-    var meta = document.createElement('p');
-    meta.className = 'meta';
-    meta.textContent = manual.docs.length + (manual.docs.length === 1 ? ' documento · ' : ' documentos · ') +
-      fmtInt(pages) + ' páginas · ' + fmtMB(size);
 
-    var actions = document.createElement('div');
-    actions.className = 'card-actions';
+    var row = document.createElement('button');
+    row.className = 'manual__row';
+    row.type = 'button';
+    row.setAttribute('aria-expanded', 'false');
 
-    var btnZip = document.createElement('button');
-    btnZip.type = 'button';
-    btnZip.className = 'mini';
-    btnZip.textContent = 'Baixar este manual (.zip)';
-    btnZip.addEventListener('click', function () { downloadManual(manual, btnZip); });
+    var num = document.createElement('span');
+    num.className = 'manual__num';
+    num.textContent = String(index + 1).padStart(2, '0');
 
-    var btnList = document.createElement('button');
-    btnList.type = 'button';
-    btnList.className = 'link-btn';
-    btnList.setAttribute('aria-expanded', 'false');
-    btnList.appendChild(document.createTextNode('Ver documentos'));
-    btnList.appendChild(icon('M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'));
+    var wrap = document.createElement('span');
+    wrap.className = 'manual__titleWrap';
+    var name = document.createElement('span');
+    name.className = 'manual__name';
+    name.textContent = manual.name;
+    var meta = document.createElement('span');
+    meta.className = 'manual__meta';
+    meta.textContent = manual.docs.length + (manual.docs.length === 1 ? ' documento' : ' documentos') +
+      ' · ' + nf(pages) + ' páginas · ' + mb(size.toFixed(1));
+    wrap.appendChild(name);
+    wrap.appendChild(meta);
 
+    var count = document.createElement('span');
+    count.className = 'manual__count';
+    count.textContent = manual.docs.length + ' PDFs';
+
+    var chev = document.createElement('span');
+    chev.className = 'manual__chevron';
+    chev.appendChild(svg('M9 6l6 6-6 6'));
+
+    row.appendChild(num);
+    row.appendChild(wrap);
+    row.appendChild(count);
+    row.appendChild(chev);
+
+    var panel = document.createElement('div');
+    panel.className = 'manual__panel';
+    var inner = document.createElement('div');
+    inner.className = 'manual__panelInner';
     var list = document.createElement('ul');
-    list.className = 'docs';
-    list.hidden = true;
-    manual.docs.forEach(function (doc) {
-      var li = document.createElement('li');
-      var a = document.createElement('a');
-      a.href = doc.path;
-      a.setAttribute('download', '');
-      var num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = doc.num || '';
-      var t = document.createElement('span');
-      t.textContent = doc.title;
-      var pg = document.createElement('span');
-      pg.className = 'pg';
-      pg.textContent = doc.pages ? fmtInt(doc.pages) + ' p.' : '';
-      a.appendChild(num);
-      a.appendChild(t);
-      a.appendChild(pg);
-      li.appendChild(a);
-      list.appendChild(li);
+    list.className = 'manual__docs';
+    manual.docs.forEach(function (d) { list.appendChild(docRow(d)); });
+
+    var zipRow = document.createElement('div');
+    zipRow.className = 'manual__zipRow';
+    var zipBtn = document.createElement('button');
+    zipBtn.className = 'manual__zip';
+    zipBtn.type = 'button';
+    zipBtn.textContent = 'Baixar só este manual (.zip)';
+    zipBtn.addEventListener('click', function () { downloadManual(manual, zipBtn); });
+    zipRow.appendChild(zipBtn);
+
+    inner.appendChild(list);
+    inner.appendChild(zipRow);
+    panel.appendChild(inner);
+
+    row.addEventListener('click', function () {
+      var open = li.classList.toggle('is-open');
+      row.setAttribute('aria-expanded', String(open));
     });
 
-    btnList.addEventListener('click', function () {
-      var open = list.hidden;
-      list.hidden = !open;
-      btnList.setAttribute('aria-expanded', String(open));
-    });
+    li.appendChild(row);
+    li.appendChild(panel);
+    return li;
+  }
 
-    card.appendChild(head);
-    if (manual.desc) card.appendChild(desc);
-    card.appendChild(meta);
-    actions.appendChild(btnZip);
-    actions.appendChild(btnList);
-    card.appendChild(actions);
-    card.appendChild(list);
-    return card;
+  function extraRow(doc) {
+    var li = document.createElement('li');
+    li.className = 'manual manual--extra';
+    var a = document.createElement('a');
+    a.className = 'manual__row';
+    a.href = doc.path;
+    a.target = '_blank';
+    a.rel = 'noopener';
+
+    var num = document.createElement('span');
+    num.className = 'manual__num';
+    num.textContent = doc.num;
+
+    var wrap = document.createElement('span');
+    wrap.className = 'manual__titleWrap';
+    var name = document.createElement('span');
+    name.className = 'manual__name';
+    name.textContent = doc.title;
+    var meta = document.createElement('span');
+    meta.className = 'manual__meta';
+    meta.textContent = 'Documento de abertura · ' + nf(doc.pages) + ' páginas · ' + mb(doc.sizeMB);
+    wrap.appendChild(name);
+    wrap.appendChild(meta);
+
+    var count = document.createElement('span');
+    count.className = 'manual__count';
+    count.textContent = 'PDF';
+
+    var chev = document.createElement('span');
+    chev.className = 'manual__chevron';
+    chev.appendChild(svg('M9 6l6 6-6 6'));
+
+    a.appendChild(num); a.appendChild(wrap); a.appendChild(count); a.appendChild(chev);
+    li.appendChild(a);
+    return li;
   }
 
   function render(manifest) {
-    grid.innerHTML = '';
-    manifest.manuals.forEach(function (m) { grid.appendChild(buildCard(m)); });
+    els.manuals.innerHTML = '';
+    manifest.manuals.forEach(function (m, i) { els.manuals.appendChild(manualRow(m, i)); });
+    (manifest.extra || []).forEach(function (d) { els.manuals.appendChild(extraRow(d)); });
+
+    var totalPages = manifest.totals.pages;
+    els.indexSub.textContent = manifest.totals.manuals + ' manuais · ' + nf(manifest.totals.docs) + ' documentos · ' +
+      nf(totalPages) + ' páginas, do índice ao anexo.';
   }
 
-  function applyFilter(q) {
+  /* ---------- busca ---------- */
+  function filter(q) {
     var query = (q || '').trim().toLowerCase();
-    var cards = grid.querySelectorAll('.card');
+    var rows = els.manuals.querySelectorAll('.manual');
     var any = false;
-    cards.forEach(function (card) {
-      var manual = state.manifest.manuals.find(function (m) { return m.id === card.dataset.manual; });
+
+    rows.forEach(function (li) {
+      var manual = state.manifest.manuals.find(function (m) { return m.id === li.dataset.id; });
+      var links = li.querySelectorAll('.manual__docs li');
+      var row = li.querySelector('.manual__row');
+
       if (!query) {
-        card.hidden = false;
-        var list = card.querySelector('.docs');
-        if (list) list.hidden = true;
-        var btn = card.querySelector('.link-btn');
-        if (btn) btn.setAttribute('aria-expanded', 'false');
+        li.hidden = false;
+        links.forEach(function (l) { l.hidden = false; });
+        li.classList.remove('is-open');
+        row.setAttribute('aria-expanded', 'false');
         any = true;
         return;
       }
-      var matches = manual.docs.filter(function (d) { return d.title.toLowerCase().indexOf(query) >= 0; });
-      var manualMatches = manual.name.toLowerCase().indexOf(query) >= 0;
-      if (matches.length) {
-        card.hidden = false;
+
+      var hits = 0;
+      links.forEach(function (l, i) {
+        var hit = manual.docs[i].title.toLowerCase().indexOf(query) >= 0;
+        l.hidden = !hit;
+        if (hit) hits++;
+      });
+
+      var manualHit = manual.name.toLowerCase().indexOf(query) >= 0;
+      if (manualHit) {
+        links.forEach(function (l) { l.hidden = false; });
+      }
+
+      if (hits || manualHit) {
+        li.hidden = false;
+        li.classList.add('is-open');
+        row.setAttribute('aria-expanded', 'true');
         any = true;
-        var ul = card.querySelector('.docs');
-        ul.hidden = false;
-        Array.prototype.forEach.call(ul.children, function (li, i) {
-          li.hidden = !manualMatches && matches.indexOf(manual.docs[i]) === -1;
-        });
-        var b = card.querySelector('.link-btn');
-        if (b) b.setAttribute('aria-expanded', 'true');
       } else {
-        card.hidden = true;
+        li.hidden = true;
       }
     });
-    emptyMsg.hidden = any;
+
+    els.empty.hidden = any;
   }
 
-  function loadEntries(manualOrAll, onProgress) {
-    var docs = [];
-    if (manualOrAll === 'all') {
-      state.manifest.manuals.forEach(function (m) {
-        m.docs.forEach(function (d) { docs.push({ doc: d, manual: m }); });
-      });
-    } else {
-      manualOrAll.docs.forEach(function (d) { docs.push({ doc: d, manual: manualOrAll }); });
-    }
-
-    var out = {};
-    var done = 0;
-    var basePath = manualOrAll === 'all' ? 'e-SUS APS - Manuais/' : '';
-
-    return docs.reduce(function (chain, item) {
-      return chain.then(function () {
-        onProgress(item.doc.title, done, docs.length);
-        var url = item.doc.path.replace(/^public\//, '');
-        return fetch(url).then(function (res) {
-          if (!res.ok) throw new Error('Falha ao baixar ' + item.doc.title);
-          return res.arrayBuffer();
-        }).then(function (buf) {
-          var name = basePath + item.manual.name + '/' + (item.doc.num ? item.doc.num + ' - ' : '') + item.doc.title + '.pdf';
-          out[name] = new Uint8Array(buf);
-          done++;
-          onProgress(item.doc.title, done, docs.length);
-        });
-      });
-    }, Promise.resolve()).then(function () { return out; });
+  /* ---------- download ---------- */
+  function showOverlay(title) {
+    els.ovTitle.textContent = title;
+    els.ovFile.textContent = '';
+    els.ovCount.textContent = '';
+    els.ovBar.style.width = '0%';
+    els.overlay.hidden = false;
   }
+  function progress(file, done, total) {
+    els.ovFile.textContent = file || '';
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    els.ovBar.style.width = pct + '%';
+    els.ovCount.textContent = done + ' de ' + total + ' documentos · ' + pct + '%';
+  }
+  function hideOverlay() { els.overlay.hidden = true; }
 
-  function triggerDownload(blob, filename) {
+  function trigger(blob, filename) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(function () {
-      URL.revokeObjectURL(url);
-      a.remove();
-    }, 4000);
-  }
-
-  function zipAndDownload(entries, filename, title) {
-    showOverlay(title);
-    ovFile.textContent = 'Compactando…';
-    ovBar.style.width = '100%';
-    return new Promise(function (resolve) {
-      setTimeout(function () {
-        fflate.zip(entries, { level: 0 }, function (err, data) {
-          if (err) { hideOverlay(); showToast('Erro ao compactar os arquivos.'); resolve(false); return; }
-          triggerDownload(new Blob([data], { type: 'application/zip' }), filename);
-          hideOverlay();
-          showToast('Download iniciado: ' + filename);
-          resolve(true);
-        });
-      }, 60);
-    });
-  }
-
-  function downloadAll(btn) {
-    if (state.busy) return;
-    state.busy = true;
-    if (btn) btn.disabled = true;
-    showOverlay('Preparando todos os manuais…');
-    loadEntries('all', updateOverlay)
-      .then(function (entries) { return zipAndDownload(entries, 'manuais-e-SUS-APS.zip', 'Compactando todos os manuais…'); })
-      .catch(function (e) { hideOverlay(); showToast('Não foi possível baixar: ' + e.message); })
-      .finally(function () { state.busy = false; if (btn) btn.disabled = false; });
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
   }
 
   function downloadManual(manual, btn) {
     if (state.busy) return;
     state.busy = true;
     btn.disabled = true;
-    showOverlay('Preparando ' + manual.name + '…');
-    loadEntries(manual, updateOverlay)
-      .then(function (entries) {
-        return zipAndDownload(entries, manual.name + '.zip', 'Compactando ' + manual.name + '…');
-      })
-      .catch(function (e) { hideOverlay(); showToast('Não foi possível baixar: ' + e.message); })
-      .finally(function () { state.busy = false; btn.disabled = false; });
-  }
+    showOverlay('montando ' + manual.name.toLowerCase() + '…');
 
-  function relativeTime(iso) {
-    var diff = (Date.now() - new Date(iso).getTime()) / 1000;
-    if (diff < 120) return 'agora mesmo';
-    if (diff < 3600) return 'há ' + Math.round(diff / 60) + ' min';
-    if (diff < 86400) return 'há ' + Math.round(diff / 3600) + ' h';
-    return 'há ' + Math.round(diff / 86400) + ' dias';
-  }
+    var files = {};
+    var done = 0;
 
-  function checkUpdate(btn) {
-    var original = btn.innerHTML;
-    btn.disabled = true;
-    btn.textContent = 'Verificando…';
-
-    function restore(msg) {
+    manual.docs.reduce(function (chain, doc) {
+      return chain.then(function () {
+        progress(doc.title, done, manual.docs.length);
+        return fetch(doc.path).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        }).then(function (buf) {
+          files[manual.name + '/' + (doc.num ? doc.num + ' - ' : '') + doc.title + '.pdf'] = new Uint8Array(buf);
+          done++;
+          progress(doc.title, done, manual.docs.length);
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      els.ovTitle.textContent = 'compactando…';
+      els.ovBar.style.width = '100%';
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          fflate.zip(files, { level: 0 }, function (err, data) {
+            if (err) { hideOverlay(); toast('Não consegui compactar os arquivos.'); resolve(); return; }
+            trigger(new Blob([data], { type: 'application/zip' }), manual.name + '.zip');
+            hideOverlay();
+            toast('Download iniciado: ' + manual.name + '.zip');
+            resolve();
+          });
+        }, 60);
+      });
+    }).catch(function (e) {
+      hideOverlay();
+      toast('Falha ao baixar: ' + e.message);
+    }).finally(function () {
+      state.busy = false;
       btn.disabled = false;
-      btn.innerHTML = original;
-      if (msg) showToast(msg);
-    }
+    });
+  }
 
-    fetch('api/atualizar', { headers: { 'Accept': 'application/json' } })
+  /* ---------- verificação ---------- */
+  function checkUpdate() {
+    var label = els.refresh.textContent;
+    els.refresh.disabled = true;
+    els.refresh.textContent = 'verificando…';
+    fetch('api/atualizar', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (!data || !data.run) { restore('Ainda não há nenhuma atualização registrada.'); return; }
+        if (!data || !data.run) { toast('Nenhuma atualização registrada ainda.'); return; }
         var run = data.run;
         if (run.status === 'queued' || run.status === 'in_progress') {
-          restore('O Ministério já está gerando uma versão nova. Volte em alguns minutos.');
-          return;
+          toast('Já existe uma atualização em andamento. Volte em alguns minutos.');
+        } else if (run.conclusion === 'success') {
+          toast('Tudo em dia — última geração ' + relative(run.updatedAt) + '.');
+        } else {
+          toast('A última tentativa falhou. Veja os detalhes no GitHub.');
         }
-        if (run.conclusion === 'success') {
-          var when = relativeTime(run.updatedAt);
-          restore('Atualizado ' + when + '. Tudo em dia!');
-          return;
-        }
-        restore('A última tentativa falhou. Abra o GitHub Actions para ver o motivo.');
       })
-      .catch(function () { restore('Não consegui verificar agora. Tente mais tarde.'); });
+      .catch(function () { toast('Não consegui verificar agora.'); })
+      .finally(function () {
+        els.refresh.disabled = false;
+        els.refresh.textContent = label;
+      });
   }
 
+  /* ---------- boot ---------- */
   function boot() {
-    fetch('manifest.json')
+    fetch('manifest.json', { cache: 'no-cache' })
       .then(function (r) { return r.json(); })
       .then(function (m) {
         state.manifest = m;
         var t = m.totals;
-        document.getElementById('statManuals').textContent = fmtInt(t.manuals);
-        document.getElementById('statDocs').textContent = fmtInt(t.docs);
-        document.getElementById('statPages').textContent = fmtInt(t.pages);
-        document.getElementById('statSize').textContent = fmtMB(t.sizeMB);
-        var when = fmtDate(m.generatedAt);
-        document.getElementById('generatedAt').textContent = 'Arquivos atualizados em ' + when + '.';
-        document.getElementById('footerDate').textContent = 'Última atualização: ' + when;
-        document.getElementById('ctaNote').textContent =
-          t.docs + ' PDFs · ' + fmtInt(t.pages) + ' páginas · ' + fmtMB(t.sizeMB) +
-          ' — ' + (t.manuals === 1 ? 'em 1 pasta' : 'separados em ' + t.manuals + ' pastas');
+
+        var colophon = document.getElementById('ctaNote');
+        colophon.innerHTML = '';
+        [t.manuals + ' manuais', nf(t.docs) + ' documentos', nf(t.pages) + ' páginas',
+         mb(t.sizeMB), 'atualizado ' + relative(m.generatedAt)].forEach(function (txt) {
+          var s = document.createElement('span');
+          s.textContent = txt;
+          colophon.appendChild(s);
+        });
+
+        if (els.dlAllLabel) els.dlAllLabel.textContent = 'Baixar tudo (.zip)';
+
+        var zipUrl = m.zipUrl || 'https://github.com/Ryanabcraft/esus-aps-manuais/releases/latest/download/manuais-e-SUS-APS.zip';
+        els.dlAll.setAttribute('href', zipUrl);
+        els.dlAll.setAttribute('download', 'manuais-e-SUS-APS.zip');
+        if (els.headDownload) {
+          els.headDownload.setAttribute('href', zipUrl);
+          els.headDownload.setAttribute('download', 'manuais-e-SUS-APS.zip');
+        }
+
+        els.generatedAt.textContent = 'atualizado ' + relative(m.generatedAt);
+        els.generatedAt.title = 'Gerado em ' + dateLong(m.generatedAt);
 
         render(m);
-        applyFilter('');
+        filter('');
 
-        var btn = document.getElementById('downloadAll');
-        btn.addEventListener('click', function () { downloadAll(btn); });
+        var timer = null;
+        els.search.addEventListener('input', function (e) {
+          clearTimeout(timer);
+          var v = e.target.value;
+          timer = setTimeout(function () { filter(v); }, 110);
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === '/' && document.activeElement !== els.search) {
+            e.preventDefault();
+            els.search.focus();
+          }
+          if (e.key === 'Escape') { els.search.blur(); els.search.value = ''; filter(''); }
+        });
+
+        els.refresh.addEventListener('click', checkUpdate);
       })
       .catch(function () {
-        document.getElementById('ctaNote').textContent = 'Não foi possível carregar a lista de manuais.';
-        showToast('Erro ao carregar os dados.');
+        els.indexSub.textContent = 'Não consegui carregar a lista de manuais.';
+        toast('Erro ao carregar os dados.');
       });
-
-    var refreshBtn = document.getElementById('refresh');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () { checkUpdate(refreshBtn); });
-    }
-
-    var timer = null;
-    searchInput.addEventListener('input', function (e) {
-      clearTimeout(timer);
-      var v = e.target.value;
-      timer = setTimeout(function () { applyFilter(v); }, 120);
-    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -47,7 +47,7 @@ jobs:
             --title "Manuais e-SUS APS (mais recente)" \
             --notes "Pacote gerado automaticamente a partir do site oficial do Ministério da Saúde." \
             --latest
-          gh release upload latest build/dist/manuais-e-SUS-APS.zip build/dist/index.json --clobber
+          gh release upload latest build/dist/manuais-e-SUS-APS.zip build/dist/index.json build/dist/cover.png --clobber
           echo "publicado: $(date -u +%FT%TZ)"
 
       - name: Resumo

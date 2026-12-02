@@ -4,3 +4,8 @@ build/
 .vercel
 site/**/*.pdf
 site/manifest.json
+
+.vercel
+.env*
+site/cover.png
+site/manifest.json

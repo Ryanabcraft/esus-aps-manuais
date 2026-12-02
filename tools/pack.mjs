@@ -55,6 +55,20 @@ const manifest = {
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(path.join(DIST, 'index.json'), JSON.stringify(manifest, null, 1));
 
+// capa: primeira página do primeiro manual, usada no site
+try {
+  const first = manuals[0].docs[0];
+  const doc = mupdf.Document.openDocument(fs.readFileSync(path.join(OUT, first.file)), 'application/pdf');
+  const page = doc.loadPage(0);
+  const bounds = page.getBounds();
+  const zoom = 780 / bounds[2];
+  const pix = page.toPixmap(mupdf.Matrix.scale(zoom, zoom), mupdf.ColorSpace.DeviceRGB, false);
+  fs.writeFileSync(path.join(DIST, 'cover.png'), pix.asPNG());
+  console.log('capa: ' + first.title);
+} catch (e) {
+  console.log('capa: falhou (' + e.message + ')');
+}
+
 const zip = zipSync(files, { level: 0 });
 const zipPath = path.join(DIST, 'manuais-e-SUS-APS.zip');
 fs.writeFileSync(zipPath, zip);

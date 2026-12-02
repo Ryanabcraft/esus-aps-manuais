@@ -56,6 +56,11 @@ async function main() {
       pdfCount++;
     }
     index = JSON.parse((await grab('index.json')).toString('utf8'));
+    try {
+      fs.writeFileSync(path.join(SITE, 'cover.png'), await grab('cover.png', 2));
+    } catch (e) {
+      console.log('sem capa: ' + e.message);
+    }
     console.log('PDFs extraídos: ' + pdfCount);
   } catch (e) {
     console.error('Falha ao baixar os PDFs: ' + e.message);
@@ -81,16 +86,21 @@ async function main() {
   });
 
   const all = manuals.flatMap(m => m.docs);
+  const extra = index.root
+    ? [{ num: '00', title: index.root.title, path: index.root.file.split('/').map(encodeURIComponent).join('/'), pages: index.root.pages || 0, sizeMB: index.root.sizeMB || 0 }]
+    : [];
+  const everything = all.concat(extra);
   const manifest = {
     generatedAt: index.generatedAt || new Date().toISOString(),
+    zipUrl: process.env.ZIP_URL || ('https://github.com/' + REPO + '/releases/latest/download/manuais-e-SUS-APS.zip'),
     official: 'https://sisaps.saude.gov.br/sistemas/esusaps/docs/manual/',
     totals: {
       manuals: manuals.length,
-      docs: all.length,
-      pages: all.reduce((s, d) => s + d.pages, 0),
-      sizeMB: +all.reduce((s, d) => s + d.sizeMB, 0).toFixed(1)
+      docs: everything.length,
+      pages: everything.reduce((s, d) => s + d.pages, 0),
+      sizeMB: +everything.reduce((s, d) => s + d.sizeMB, 0).toFixed(1)
     },
-    rootPdf: index.root ? { title: index.root.title, path: encodeURIComponent(index.root.file), pages: index.root.pages, sizeMB: index.root.sizeMB } : null,
+    extra,
     manuals
   };
 
