@@ -51,13 +51,7 @@
       setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
     });
   }
-  if (window.matchMedia) {
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-      var saved = null;
-      try { saved = localStorage.getItem('esus-theme'); } catch (err) {}
-      if (!saved) setTheme(e.matches ? 'dark' : 'light');
-    });
-  }
+  
 
   /* ---------- util ---------- */
   var toastTimer;
