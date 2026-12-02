@@ -1,0 +1,7 @@
+.build
+build
+tools/node_modules
+site/**/*.pdf
+site/cover.png
+site/manifest.json
+*.zip

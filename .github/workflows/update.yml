@@ -50,6 +50,20 @@ jobs:
           gh release upload latest build/dist/manuais-e-SUS-APS.zip build/dist/index.json build/dist/cover.png --clobber
           echo "publicado: $(date -u +%FT%TZ)"
 
+      - name: Avisar a Vercel para publicar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          node -e "const fs=require('fs');const m=require('./build/dist/index.json');fs.writeFileSync('site/version.json', JSON.stringify({generatedAt:m.generatedAt,docs:m.totals.docs,pages:m.totals.pages,sizeMB:m.totals.sizeMB},null,1)+'
+');"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/version.json
+          if git diff --quiet --cached; then echo "sem mudancas"; exit 0; fi
+          git commit -m "Atualiza manuais ($(date -u +%Y-%m-%d))"
+          git push
+
       - name: Resumo
         run: |
           node -e "const m=require('./build/dist/index.json');console.log('manuais:',m.totals.manuals,'documentos:',m.totals.docs,'paginas:',m.totals.pages,'MB:',m.totals.sizeMB)"

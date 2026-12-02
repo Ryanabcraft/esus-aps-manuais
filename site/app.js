@@ -387,6 +387,24 @@
       });
   }
 
+  function forceUpdate() {
+    var btn = document.getElementById('forceUpdate');
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'iniciando…';
+    fetch('api/atualizar', { method: 'POST', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        var d = res.d || {};
+        if (d.alreadyRunning) toast('Já tem uma atualização rodando. Em alguns minutos o site muda.');
+        else if (d.started) toast('Atualização iniciada. Em ~6 minutos o site já mostra a versão nova.');
+        else if (d.error === 'sem_token') toast('A atualização automática ainda não está configurada.');
+        else toast('Não consegui iniciar agora. Tente de novo mais tarde.');
+      })
+      .catch(function () { toast('Não consegui iniciar agora.'); })
+      .finally(function () { btn.disabled = false; btn.textContent = label; });
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     fetch('manifest.json', { cache: 'no-cache' })
@@ -436,6 +454,8 @@
         });
 
         els.refresh.addEventListener('click', checkUpdate);
+        var force = document.getElementById('forceUpdate');
+        if (force) force.addEventListener('click', forceUpdate);
       })
       .catch(function () {
         els.indexSub.textContent = 'Não consegui carregar a lista de manuais.';
