@@ -61,6 +61,7 @@ jobs:
           git add site/version.json
           if git diff --quiet --cached; then echo "sem mudancas"; exit 0; fi
           git commit -m "Atualiza manuais ($(date -u +%Y-%m-%d))"
+          git pull --rebase --autostash origin main
           git push
 
       - name: Resumo
