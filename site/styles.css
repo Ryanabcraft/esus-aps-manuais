@@ -99,8 +99,8 @@ a { color: inherit; text-decoration: none; }
 .theme-toggle:hover { border-color: var(--line-strong); background: var(--bg-soft); }
 .theme-toggle:active { transform: scale(.94); }
 .ico { display: none; }
-[data-theme="light"] .ico--sun { display: block; }
-[data-theme="dark"] .ico--moon { display: block; }
+[data-theme="light"] .ico--moon { display: block; }
+[data-theme="dark"] .ico--sun { display: block; }
 
 /* ---------- buttons ---------- */
 .btn {
