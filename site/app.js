@@ -316,7 +316,8 @@
         document.getElementById('generatedAt').textContent = 'Arquivos atualizados em ' + when + '.';
         document.getElementById('footerDate').textContent = 'Última atualização: ' + when;
         document.getElementById('ctaNote').textContent =
-          t.docs + ' PDFs · ' + fmtInt(t.pages) + ' páginas · ' + fmtMB(t.sizeMB) + ' — separados em ' + t.manuals + ' pastas';
+          t.docs + ' PDFs · ' + fmtInt(t.pages) + ' páginas · ' + fmtMB(t.sizeMB) +
+          ' — ' + (t.manuals === 1 ? 'em 1 pasta' : 'separados em ' + t.manuals + ' pastas');
 
         render(m);
         applyFilter('');
