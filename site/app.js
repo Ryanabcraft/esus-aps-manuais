@@ -251,6 +251,13 @@
       var links = li.querySelectorAll('.manual__docs li');
       var row = li.querySelector('.manual__row');
 
+      if (!manual) {
+        var hitExtra = li.textContent.toLowerCase().indexOf(query) >= 0;
+        li.hidden = query ? !hitExtra : false;
+        any = any || !li.hidden;
+        return;
+      }
+
       if (!query) {
         li.hidden = false;
         links.forEach(function (l) { l.hidden = false; });
