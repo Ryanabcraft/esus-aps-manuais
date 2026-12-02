@@ -264,6 +264,44 @@
       .finally(function () { state.busy = false; btn.disabled = false; });
   }
 
+  function relativeTime(iso) {
+    var diff = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (diff < 120) return 'agora mesmo';
+    if (diff < 3600) return 'há ' + Math.round(diff / 60) + ' min';
+    if (diff < 86400) return 'há ' + Math.round(diff / 3600) + ' h';
+    return 'há ' + Math.round(diff / 86400) + ' dias';
+  }
+
+  function checkUpdate(btn) {
+    var original = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Verificando…';
+
+    function restore(msg) {
+      btn.disabled = false;
+      btn.innerHTML = original;
+      if (msg) showToast(msg);
+    }
+
+    fetch('api/atualizar', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.run) { restore('Ainda não há nenhuma atualização registrada.'); return; }
+        var run = data.run;
+        if (run.status === 'queued' || run.status === 'in_progress') {
+          restore('O Ministério já está gerando uma versão nova. Volte em alguns minutos.');
+          return;
+        }
+        if (run.conclusion === 'success') {
+          var when = relativeTime(run.updatedAt);
+          restore('Atualizado ' + when + '. Tudo em dia!');
+          return;
+        }
+        restore('A última tentativa falhou. Abra o GitHub Actions para ver o motivo.');
+      })
+      .catch(function () { restore('Não consegui verificar agora. Tente mais tarde.'); });
+  }
+
   function boot() {
     fetch('manifest.json')
       .then(function (r) { return r.json(); })
@@ -290,6 +328,11 @@
         document.getElementById('ctaNote').textContent = 'Não foi possível carregar a lista de manuais.';
         showToast('Erro ao carregar os dados.');
       });
+
+    var refreshBtn = document.getElementById('refresh');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () { checkUpdate(refreshBtn); });
+    }
 
     var timer = null;
     searchInput.addEventListener('input', function (e) {
