@@ -63,7 +63,7 @@ function sectionCode(url) {
 }
 
 async function goto(page, url, tries) {
-  tries = tries || 3;
+  tries = tries || 5;
   for (let i = 0; i < tries; i++) {
     try {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
@@ -71,8 +71,9 @@ async function goto(page, url, tries) {
       await sleep(350);
       return true;
     } catch (e) {
+      console.error('goto tentativa ' + (i + 1) + '/' + tries + ' falhou: ' + e.message);
       if (i === tries - 1) throw e;
-      await sleep(800);
+      await sleep(5000 * (i + 1));
     }
   }
 }
@@ -184,9 +185,12 @@ async function main() {
   const browser = await puppeteer.launch({
     executablePath: exe,
     headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--disable-gpu']
+    ignoreHTTPSErrors: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none', '--disable-gpu',
+           '--lang=pt-BR', '--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36']
   });
   const page = await browser.newPage();
+  await page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
   await page.setViewport({ width: 1280, height: 1000 });
 
   console.log('crawling ' + START);
