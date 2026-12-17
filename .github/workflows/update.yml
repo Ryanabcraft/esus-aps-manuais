@@ -30,15 +30,33 @@ jobs:
       - name: Garantir o Chrome do print
         run: npm exec --prefix tools -- puppeteer browsers install chrome
 
+      - name: Diagnóstico (site oficial + Chrome)
+        run: |
+          echo "== site oficial =="
+          curl -sS -I --max-time 30 https://sisaps.saude.gov.br/sistemas/esusaps/docs/manual/ || echo "SITE INACESSIVEL (curl falhou)"
+          echo "== chrome =="
+          CHROME=$(find "$HOME/.cache/puppeteer" -type f -name chrome 2>/dev/null | head -1)
+          echo "chrome: $CHROME"
+          "$CHROME" --version || echo "CHROME NAO EXECUTA (biblioteca faltando?)"
+
       - name: Baixar e montar os PDFs do site oficial
-        run: node tools/gen.mjs build/out
+        run: |
+          if node tools/gen.mjs build/out; then
+            echo "geracao ok"
+          else
+            echo "::warning::Site oficial inacessivel ou geracao falhou; mantendo pacote anterior."
+            # so falha de verdade (e-mail) se o pacote estiver parado ha mais de 30 dias
+            node -e "const v=require('./site/version.json');const dias=(Date.now()-new Date(v.generatedAt))/864e5;console.log('pacote atual com',dias.toFixed(1),'dias');process.exit(dias>30?1:0)"
+          fi
         env:
           TZ: America/Sao_Paulo
 
       - name: Empacotar (.zip + índice + capa)
+        if: hashFiles('build/out/index.json') != ''
         run: node tools/pack.mjs build/out build/dist
 
       - name: Publicar na release "latest"
+        if: hashFiles('build/out/index.json') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -51,6 +69,7 @@ jobs:
           echo "publicado: $(date -u +%FT%TZ)"
 
       - name: Avisar a Vercel para publicar
+        if: hashFiles('build/out/index.json') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -65,6 +84,7 @@ jobs:
           git push
 
       - name: Resumo
+        if: hashFiles('build/out/index.json') != ''
         run: |
           node -e "const m=require('./build/dist/index.json');console.log('manuais:',m.totals.manuals,'documentos:',m.totals.docs,'paginas:',m.totals.pages,'MB:',m.totals.sizeMB)"
           echo "### Manuais atualizados ✅" >> $GITHUB_STEP_SUMMARY
